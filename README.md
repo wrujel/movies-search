@@ -10,7 +10,7 @@
 <div align='center'>
   <a href='/'>
     <img
-      src='/public/screenshot.png'
+      src='screenshot.webp'
       alt='Screenshot of the app'
       width='100%'
     />
@@ -39,7 +39,7 @@
 <div align='center'>
   A cinematic movie discovery app built with Next.js 16 and React 19. Search the OMDB catalog through a server-side BFF that keeps your API key private, with autocomplete, favorites, infinite scroll, year/type filters, and a detail modal — all served from an optimized, cached image pipeline.
 
-[Demo](https://movies-search-five.vercel.app) · [Report issue](/issues) · [Suggest something](/issues)
+[Demo][demo-link] · [Report issue](/issues) · [Suggest something](/issues)
 
 </div>
 
