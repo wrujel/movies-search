@@ -1,0 +1,66 @@
+# Unit tests + coverage, reported back to the Content Studio.
+#
+# The studio's scheduler dispatches this daily and then READS this run: its
+# conclusion becomes the project's "unit tests" tag, and the MONITOR_COVERAGE
+# line below becomes its "coverage %" tag and the shields endpoint the studio
+# publishes. Nothing is committed here, no secret is needed, and the README is
+# maintained by the studio — do not add badges to it by hand.
+name: Coverage
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# A newer run supersedes an in-flight one on the same ref — a daily dispatch
+# landing on top of a push must not queue behind it.
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # json-summary is what the studio parses; lcov is kept for humans and for
+      # any future tooling that wants line-level detail.
+      - name: Run tests with coverage
+        run: >-
+          npx vitest run --coverage
+          --coverage.reporter=json-summary
+          --coverage.reporter=text
+          --coverage.reporter=lcov
+
+      # `always()` on purpose: a failing suite still measured something, and the
+      # studio shows the red unit-tests tag NEXT TO a real percentage. Skipping
+      # this on failure would blank the badge exactly when it matters most.
+      #
+      # `::notice::` rather than a bare echo so the line survives as a run
+      # annotation after the log itself expires — the studio falls back to it.
+      - name: Report to the studio
+        if: always()
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            node -e '
+              const t = require("./coverage/coverage-summary.json").total.lines;
+              const out = { pct: t.pct, lines: { covered: t.covered, total: t.total } };
+              console.log("::notice title=coverage::MONITOR_COVERAGE " + JSON.stringify(out));
+            '
+          else
+            echo "::notice title=coverage::MONITOR_COVERAGE {\"pct\":null}"
+          fi
