@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeYear, mergeSet, thumbnailUrl } from "./movies";
+import { normalizeYear, mergeSet, thumbnailUrl, posterUrl } from "./movies";
 
 describe("normalizeYear", () => {
   it("parses a plain year", () => {
@@ -46,5 +46,22 @@ describe("thumbnailUrl", () => {
   it("no-ops on non-matching urls and null", () => {
     expect(thumbnailUrl("https://x/poster.jpg")).toBe("https://x/poster.jpg");
     expect(thumbnailUrl(null)).toBeNull();
+  });
+});
+
+describe("posterUrl", () => {
+  it("downscales to the default card width", () => {
+    expect(posterUrl("https://m.media-amazon.com/x._V1_SX300.jpg")).toBe(
+      "https://m.media-amazon.com/x._V1_SX400.jpg",
+    );
+  });
+
+  it("accepts a custom width", () => {
+    expect(posterUrl("a._V1_SX300.jpg", 240)).toBe("a._V1_SX240.jpg");
+  });
+
+  it("no-ops on non-matching urls and null", () => {
+    expect(posterUrl("https://x/poster.jpg")).toBe("https://x/poster.jpg");
+    expect(posterUrl(null)).toBeNull();
   });
 });

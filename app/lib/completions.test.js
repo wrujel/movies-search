@@ -19,6 +19,11 @@ describe("buildCompletions", () => {
     expect(out[0].toLowerCase()).toBe("dune");
   });
 
+  it("skips falsy titles", () => {
+    const out = buildCompletions("inc", ["", null, "Inception"], 6);
+    expect(out).toEqual(["Inception"]);
+  });
+
   it("respects the limit", () => {
     const titles = ["Star Wars", "Star Trek", "Stargate", "Starship"];
     expect(buildCompletions("star", titles, 2).length).toBeLessThanOrEqual(2);

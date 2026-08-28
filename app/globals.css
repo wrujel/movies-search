@@ -1,6 +1,7 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+/* v4 loads the v3 JS config (custom colors, fonts, shadows, keyframes) from here. */
+@config "../tailwind.config.js";
 
 :root {
   --color-bg: 8 11 22;
@@ -117,10 +118,14 @@ body {
   }
 }
 
-*:focus-visible {
-  outline: 2px solid rgb(var(--color-accent));
-  outline-offset: 2px;
-  border-radius: 4px;
+/* Keep in @layer base so utilities (focus:outline-none, focus-visible:ring-*)
+   can override it — unlayered CSS beats Tailwind v4's layered utilities. */
+@layer base {
+  *:focus-visible {
+    outline: 2px solid rgb(var(--color-accent));
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 }
 
 ::selection {

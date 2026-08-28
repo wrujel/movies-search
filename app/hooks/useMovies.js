@@ -155,11 +155,17 @@ export function useMovies({
       if (previousSearch.current !== key) return;
       pageRef.current = nextPage;
       setMovies((prev) => {
-        const seen = new Set((prev ?? []).map((m) => m.id));
+        // `prev` is never null here: paths that empty the list (reset) or
+        // replace it (a new search) also change previousSearch, so the stale
+        // guard above returns before this updater is ever queued. The two ??
+        // fallbacks below are defensive only.
+        const seen = new Set((/* v8 ignore next */ prev ?? []).map((m) => m.id));
         const fresh = data
           .filter((m) => !seen.has(m.id))
           .map((m) => ({ ...m, yearNumber: normalizeYear(m.year) }));
-        return fresh.length ? [...(prev ?? []), ...fresh] : prev;
+        return fresh.length
+          ? [...(/* v8 ignore next */ prev ?? []), ...fresh]
+          : prev;
       });
     } catch (err) {
       if (err.name !== "AbortError") toast.error(err.message);
