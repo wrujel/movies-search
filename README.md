@@ -11,7 +11,7 @@
   <a href='/'>
     <img
       src='screenshot.webp'
-      alt='Screenshot of the app'
+      alt='Movies Search app in dark mode with a Discover your next favourite heading, a search query and a grid of movie posters with favorite hearts.'
       width='100%'
     />
   </a>
@@ -37,7 +37,7 @@
 </div>
 
 <div align='center'>
-  A cinematic movie discovery app built with Next.js 16 and React 19. Search the OMDB catalog through a server-side BFF that keeps your API key private, with autocomplete, favorites, infinite scroll, year/type filters, and a detail modal — all served from an optimized, cached image pipeline.
+  A cinematic movie discovery app built with Next.js 16 and React 19. Search the OMDB catalog through a server-side BFF that keeps your API key off the browser, with debounced autocomplete, recent searches and favorites persisted locally, infinite scroll, type and year filters, and a detail modal covering plot, cast, director, runtime and rating. Posters are pre-validated server-side and served through an optimized AVIF and WebP pipeline.
 
 [Demo][demo-link] · [Report issue](/issues) · [Suggest something](/issues)
 
