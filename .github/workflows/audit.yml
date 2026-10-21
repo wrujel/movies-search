@@ -22,6 +22,15 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
+    # GHSA ids left out of the report, comma-separated. Only advisories with
+    # no patched release belong here, each with its reason and exit condition:
+    #   GHSA-vfj7-8cjw-p6xm  braces <=3.0.3 has no patched release (checked
+    #     2026-10-20). Reached only through the lint toolchain:
+    #     eslint-config-next > @next/eslint-plugin-next > fast-glob 3.3.1
+    #     (pinned) > micromatch. Remove once braces 3.0.4 ships and the
+    #     lockfile is refreshed.
+    env:
+      AUDIT_IGNORE: GHSA-vfj7-8cjw-p6xm
     steps:
       - uses: actions/checkout@v4
 
@@ -36,35 +45,94 @@ jobs:
 
       # `always()`: a failing audit step still wrote what it wrote, and a
       # MISSING report must emit NOTHING (reads as "No report"), never zeros.
+      #
+      # npm counts PACKAGES: one vulnerable through its own advisories (`via`
+      # objects) or through a vulnerable dependency (`via` names). So an
+      # AUDIT_IGNORE entry drops every package vulnerable only through ignored
+      # advisories, up the chain to a fixed point, and each package left is
+      # rated by what still reaches it. With nothing ignored this reproduces
+      # metadata.vulnerabilities exactly.
       - name: Report to the studio
         if: always()
         run: |
           node -e '
             const fs = require("fs");
+            const ignore = new Set(
+              String(process.env.AUDIT_IGNORE || "")
+                .split(/[\s,]+/)
+                .filter(Boolean)
+                .map((id) => id.toUpperCase()),
+            );
+            const ghsa = (x) => (String(x.url || "").match(/GHSA-[\w-]+/i) || [""])[0];
+            const isIgnored = (x) => ignore.has(ghsa(x).toUpperCase());
+            const RANK = { info: 0, low: 1, moderate: 2, high: 3, critical: 4 };
             let out = null;
             try {
               const a = JSON.parse(fs.readFileSync("audit.json", "utf8"));
-              const m = a.metadata && a.metadata.vulnerabilities;
-              if (m) {
-                const counts = {
-                  critical: m.critical | 0,
-                  high: m.high | 0,
-                  moderate: m.moderate | 0,
-                  low: (m.low | 0) + (m.info | 0),
+              if (a.metadata && a.metadata.vulnerabilities) {
+                const vulns = a.vulnerabilities || {};
+                const ignored = new Set();
+                const dropped = new Set();
+                for (let changed = true; changed; ) {
+                  changed = false;
+                  for (const [name, v] of Object.entries(vulns)) {
+                    if (dropped.has(name)) continue;
+                    const only = (v.via || []).every((x) =>
+                      typeof x === "object" ? isIgnored(x) : dropped.has(x),
+                    );
+                    if (only) {
+                      dropped.add(name);
+                      changed = true;
+                    }
+                  }
+                }
+                const memo = new Map();
+                const rate = (name, seen) => {
+                  if (memo.has(name)) return memo.get(name);
+                  if (seen.has(name)) return -1;
+                  seen.add(name);
+                  let best = -1;
+                  for (const x of (vulns[name] && vulns[name].via) || []) {
+                    if (typeof x !== "object") {
+                      if (!dropped.has(x)) best = Math.max(best, rate(x, seen));
+                    } else if (isIgnored(x)) {
+                      ignored.add(ghsa(x));
+                    } else {
+                      best = Math.max(best, RANK[String(x.severity).toLowerCase()] ?? 2);
+                    }
+                  }
+                  memo.set(name, best);
+                  return best;
                 };
+                const counts = { critical: 0, high: 0, moderate: 0, low: 0 };
                 const advisories = [];
-                for (const v of Object.values(a.vulnerabilities || {})) {
-                  if (advisories.length >= 20) break;
-                  const via = (v.via || []).find((x) => typeof x === "object");
-                  advisories.push({
-                    package: v.name,
-                    severity: v.severity || "unknown",
-                    ...(via && via.title ? { title: String(via.title).slice(0, 200) } : {}),
-                    ...(via && via.url ? { url: via.url } : {}),
-                  });
+                for (const [name, v] of Object.entries(vulns)) {
+                  if (dropped.has(name)) {
+                    for (const x of v.via || []) if (typeof x === "object") ignored.add(ghsa(x));
+                    continue;
+                  }
+                  const r = rate(name, new Set());
+                  const severity =
+                    r >= 4 ? "critical" : r === 3 ? "high" : r === 2 ? "moderate" : "low";
+                  counts[severity]++;
+                  if (advisories.length < 20) {
+                    const via = (v.via || []).find((x) => typeof x === "object" && !isIgnored(x));
+                    advisories.push({
+                      package: v.name,
+                      severity,
+                      ...(via && via.title ? { title: String(via.title).slice(0, 200) } : {}),
+                      ...(via && via.url ? { url: via.url } : {}),
+                    });
+                  }
                 }
                 const total = counts.critical + counts.high + counts.moderate + counts.low;
-                out = { v: 1, counts, total, advisories };
+                out = {
+                  v: 1,
+                  counts,
+                  total,
+                  advisories,
+                  ...(ignored.size ? { ignored: [...ignored] } : {}),
+                };
               }
             } catch {}
             if (out) console.log("::notice title=audit::MONITOR_AUDIT " + JSON.stringify(out));
