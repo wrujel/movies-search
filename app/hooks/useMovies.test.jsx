@@ -250,6 +250,35 @@ describe("useMovies", () => {
     expect(result.current.loading).toBe(false);
   });
 
+  it("stays loading when a filter change aborts the search in flight", async () => {
+    const { pending, fetchMock } = pendingMapFetch();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { result, rerender } = renderHook(
+      ({ type }) => useMovies({ query: "golf two", type }),
+      { initialProps: { type: "movie" } },
+    );
+    await act(async () => {
+      result.current.getMovies({ query: "golf two" });
+    });
+    rerender({ type: "all" });
+    let search;
+    await act(async () => {
+      search = result.current.getMovies({ query: "golf two" });
+    });
+    // The aborted "movie" search has settled; the "all" one has not.
+    expect(result.current.loading).toBe(true);
+
+    await act(async () => {
+      pending.get(fetchMock.mock.calls[1][0])(
+        okJson(payload([makeMovie("tt1", "2001")], 1)),
+      );
+      await search;
+    });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.movies.map((m) => m.id)).toEqual(["tt1"]);
+  });
+
   it("loadMore before any search is a no-op", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

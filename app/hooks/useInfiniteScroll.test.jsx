@@ -18,6 +18,10 @@ class IO {
   observe(node) {
     this.observed.push(node);
   }
+  unobserve(node) {
+    this.observed = this.observed.filter((n) => n !== node);
+    this.unobserved = (this.unobserved ?? 0) + 1;
+  }
   disconnect() {
     this.disconnected = true;
   }
@@ -60,6 +64,34 @@ describe("useInfiniteScroll", () => {
 
     act(() => io.emit([{ isIntersecting: false }]));
     expect(onLoadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-observes once a load settles, so a sentinel still in range fires again", async () => {
+    let finishLoad;
+    const onLoadMore = vi.fn(() => new Promise((r) => (finishLoad = r)));
+    render(<Sentinel onLoadMore={onLoadMore} />);
+    const io = IO.instances[0];
+
+    act(() => io.emit([{ isIntersecting: true }]));
+    expect(io.unobserved).toBeUndefined(); // still loading
+
+    await act(async () => finishLoad());
+    expect(io.unobserved).toBe(1);
+    expect(io.observed).toEqual([screen.getByTestId("sentinel")]);
+  });
+
+  it("does not re-observe when it was disabled during the load", async () => {
+    let finishLoad;
+    const onLoadMore = vi.fn(() => new Promise((r) => (finishLoad = r)));
+    const { rerender } = render(<Sentinel onLoadMore={onLoadMore} enabled />);
+    const io = IO.instances[0];
+
+    act(() => io.emit([{ isIntersecting: true }]));
+    rerender(<Sentinel onLoadMore={onLoadMore} enabled={false} />);
+    await act(async () => finishLoad());
+
+    expect(io.disconnected).toBe(true);
+    expect(io.unobserved).toBeUndefined();
   });
 
   it("ignores an empty entries batch", () => {

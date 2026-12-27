@@ -108,7 +108,8 @@ export function useMovies({
         setTotalResults(0);
         return [];
       } finally {
-        setLoading(false);
+        // An aborted search must not clear the flag for the one replacing it.
+        if (abortRef.current === controller) setLoading(false);
       }
     },
     [year, type],
