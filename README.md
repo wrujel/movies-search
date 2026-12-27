@@ -99,7 +99,7 @@
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 24
 - npm
 - An [OMDB API key](https://www.omdbapi.com/apikey.aspx)
 
@@ -168,8 +168,8 @@ To run this project, you will need to add the following environment variables to
 │   ├── services/                 # Client-side fetch wrappers
 │   ├── mocks/                    # Sample API responses
 │   ├── globals.css
-│   ├── layout.js
-│   └── page.js
+│   ├── layout.jsx
+│   └── page.jsx
 ├── public/                       # Static assets (icon, screenshot…)
 ├── eslint.config.mjs             # ESLint flat config
 ├── next.config.js                # Image optimization + remote patterns
